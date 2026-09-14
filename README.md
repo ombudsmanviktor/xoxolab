@@ -333,7 +333,33 @@ A integração é opcional e requer um Client ID OAuth do Google Cloud. Siga os 
 
 ## Changelog
 
-### v0.8β — 23 de abril de 2026 (versão atual estável)
+### v0.9β — 18 de maio–28 de julho de 2026 (versão atual estável)
+
+#### Download autenticado de anexos, sidebar colapsável e copiar senha
+
+#### Novas funcionalidades
+
+- **Senhas — botão copiar**: ícone Copy adicionado ao lado do toggle de visibilidade da senha; ao clicar, copia a senha para a área de transferência e exibe ícone Check verde por 2 segundos como confirmação visual
+
+- **Sidebar colapsável em desktop**: botão de recolher/expandir integrado no cabeçalho da sidebar, à direita do logo do app; modo colapsado exibe apenas ícones com tooltips; animação suave de transição (`w-60 ↔ w-14`); padrão sempre expandido
+
+- **Kanban — notificação ao revisor**: ao designar um revisor no card, o responsável pela revisão passa a receber notificação por email automaticamente via EmailJS
+
+#### Correções
+
+- **Kanban — download de anexos em resolução completa**: substituição de fetch direto a `raw.githubusercontent.com` pela GitHub Contents API (`application/vnd.github.raw`), eliminando bloqueio de CORS e contornando o limite de 1 MB imposto pela resposta base64 padrão da API
+
+- **Kanban — botão de download por anexo sempre visível**: o botão de download individual de arquivo no diálogo de edição do card estava condicionado ao estado `editCard` e não aparecia para novos cards ainda não salvos; a guarda condicional foi removida
+
+- **Kanban — ZIP inclui mídias corretamente**: o export ZIP agora usa o estado live `cardAttachments` em vez dos dados persistidos do card, garantindo que imagens recém-adicionadas sejam incluídas na exportação mesmo antes de um novo salvamento
+
+- **EmailJS — erros não mais silenciados**: `sendMentionNotification` capturava todos os erros internamente e retornava sucesso ao chamador; erros agora propagam corretamente para exibição de toast de erro real ao usuário
+
+- **EmailJS — configuração ausente lança exceção**: guard `if (!cfg) return` substituído por `throw new Error(...)` com mensagem descritiva, para que o usuário seja informado quando o EmailJS não estiver configurado em vez de receber um toast de sucesso falso
+
+---
+
+### v0.8β — 23 de abril de 2026
 
 #### Preview Markdown no Quadro de Avisos, expand/collapse em Pautas e undo com timer
 
