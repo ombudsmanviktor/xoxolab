@@ -6,7 +6,7 @@ import {
   Plus, ChevronRight, ChevronLeft, ZoomIn, ZoomOut,
   History, ExternalLink, X, Download, Share2, User, UserCheck,
   Calendar, CalendarCheck, ChevronDown, ChevronUp, Pencil, Paperclip, ImagePlus, Trash2,
-  FileText, FileType2, FolderArchive, BadgeCheck,
+  FileText, FileType2, FolderArchive, BadgeCheck, Maximize2,
 } from 'lucide-react'
 import { format, eachMonthOfInterval, startOfMonth, endOfMonth, addMonths, subMonths, parseISO, isValid } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -145,6 +145,7 @@ function KanbanCardView({
   projectUsers = [],
   onInlineSave,
   onMarkRevisado,
+  onPreviewImage,
 }: {
   card: KanbanCard
   onEdit: () => void
@@ -154,6 +155,7 @@ function KanbanCardView({
   projectUsers?: string[]
   onInlineSave?: (patch: Partial<KanbanCard>) => void
   onMarkRevisado?: () => void
+  onPreviewImage?: (att: Attachment) => void
 }) {
   const [showLog, setShowLog] = useState(false)
   const [isDragOver, setIsDragOver] = useState(false)
@@ -359,10 +361,21 @@ function KanbanCardView({
         <div className="flex flex-wrap gap-1.5 mt-2">
           {images.map(att => (
             <div key={att.id} className="flex flex-col items-center gap-0.5">
-              {att.thumbnail
-                ? <img src={att.thumbnail} alt={att.name} className="w-12 h-12 object-cover rounded border border-gray-100" />
-                : <div className="w-12 h-12 rounded border border-gray-100 bg-gray-50 flex items-center justify-center"><ImagePlus className="w-4 h-4 text-gray-300" /></div>
-              }
+              <div className="relative group/img">
+                {att.thumbnail
+                  ? <img src={att.thumbnail} alt={att.name} className="w-12 h-12 object-cover rounded border border-gray-100 dark:border-gray-600" />
+                  : <div className="w-12 h-12 rounded border border-gray-100 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 flex items-center justify-center"><ImagePlus className="w-4 h-4 text-gray-300" /></div>
+                }
+                {att.thumbnail && onPreviewImage && (
+                  <button
+                    onClick={e => { e.stopPropagation(); onPreviewImage(att) }}
+                    className="absolute inset-0 rounded bg-black/0 hover:bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all"
+                    title="Visualizar imagem"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5 text-white" />
+                  </button>
+                )}
+              </div>
               <span className="flex items-center gap-0.5 text-[9px] text-gray-400 max-w-[48px] truncate">
                 <Paperclip className="w-2.5 h-2.5 flex-shrink-0" />
                 <span className="truncate">{att.name}</span>
@@ -483,6 +496,10 @@ export function Kanban() {
   const [attachUploading, setAttachUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const dialogFileRef = useRef<HTMLInputElement>(null)
+  const [lightboxAtt, setLightboxAtt] = useState<Attachment | null>(null)
+  const [lightboxBlobUrl, setLightboxBlobUrl] = useState<string | null>(null)
+  const [lightboxLoading, setLightboxLoading] = useState(false)
+  const lightboxGenRef = useRef(0)
 
   const { data: rawKanbanCards = [] } = useQuery({
     queryKey: ['kanban', projectId],
@@ -937,6 +954,33 @@ export function Kanban() {
     return readFileBinary(cfg, att.path)
   }
 
+  async function openLightbox(att: Attachment) {
+    const gen = ++lightboxGenRef.current
+    setLightboxAtt(att)
+    setLightboxBlobUrl(prev => { if (prev) URL.revokeObjectURL(prev); return null })
+    setLightboxLoading(true)
+    try {
+      const blob = await fetchAttachmentBlob(att)
+      if (gen !== lightboxGenRef.current) return
+      setLightboxBlobUrl(URL.createObjectURL(blob))
+    } catch { /* thumbnail serves as fallback */ }
+    if (gen === lightboxGenRef.current) setLightboxLoading(false)
+  }
+
+  function closeLightbox() {
+    lightboxGenRef.current++
+    setLightboxBlobUrl(prev => { if (prev) URL.revokeObjectURL(prev); return null })
+    setLightboxAtt(null)
+    setLightboxLoading(false)
+  }
+
+  useEffect(() => {
+    if (!lightboxAtt) return
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') closeLightbox() }
+    document.addEventListener('keydown', handler)
+    return () => document.removeEventListener('keydown', handler)
+  }, [lightboxAtt]) // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Download a single attachment at full original resolution */
   async function downloadAttachment(att: Attachment) {
     try {
@@ -1318,6 +1362,7 @@ export function Kanban() {
                                       onDownloadCard={fmt => handleDownloadCard(card, fmt)}
                                       onInlineSave={patch => handleInlineSave(card, patch)}
                                       onMarkRevisado={() => handleMarkRevisado(card)}
+                                      onPreviewImage={att => openLightbox(att)}
                                     />
                                   </div>
                                 )}
@@ -1375,14 +1420,28 @@ export function Kanban() {
                     {previewCard.scheduledAt && <div className="flex items-center gap-1 text-purple-600 font-medium"><CalendarCheck className="w-3.5 h-3.5" />Agendado: {formatDate(previewCard.scheduledAt)}</div>}
                   </div>
                   {(previewCard.attachments ?? []).length > 0 && (
-                    <div className="pt-2 border-t border-gray-100 dark:border-gray-700 space-y-1">
+                    <div className="pt-2 border-t border-gray-100 dark:border-gray-700 space-y-2">
                       <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Anexos ({previewCard.attachments.length})</p>
-                      <div className="flex flex-wrap gap-2">
-                        {previewCard.attachments.map(att => (
-                          <span key={att.id} className="flex items-center gap-1 text-xs text-gray-500">
-                            <Paperclip className="w-3 h-3" />{att.name}
-                          </span>
-                        ))}
+                      <div className="flex flex-wrap gap-2 items-start">
+                        {previewCard.attachments.map(att =>
+                          att.type.startsWith('image/') && att.thumbnail ? (
+                            <div key={att.id} className="relative group/img flex flex-col items-center gap-0.5">
+                              <img src={att.thumbnail} alt={att.name} className="w-16 h-16 object-cover rounded border border-gray-200 dark:border-gray-600" />
+                              <button
+                                onClick={() => openLightbox(att)}
+                                className="absolute top-0 inset-x-0 h-16 rounded bg-black/0 hover:bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all"
+                                title="Visualizar imagem"
+                              >
+                                <Maximize2 className="w-4 h-4 text-white" />
+                              </button>
+                              <span className="text-[9px] text-gray-400 max-w-[64px] truncate">{att.name}</span>
+                            </div>
+                          ) : (
+                            <span key={att.id} className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                              <Paperclip className="w-3 h-3" />{att.name}
+                            </span>
+                          )
+                        )}
                       </div>
                     </div>
                   )}
@@ -1556,10 +1615,20 @@ export function Kanban() {
                 <div className="space-y-1">
                   {cardAttachments.map(att => (
                     <div key={att.id} className="flex items-center gap-2 bg-gray-50 dark:bg-gray-700/50 rounded px-3 py-1.5">
-                      {att.thumbnail
-                        ? <img src={att.thumbnail} alt={att.name} className="w-10 h-10 object-cover rounded flex-shrink-0 border border-gray-200" />
-                        : <Paperclip className="w-4 h-4 text-gray-400 flex-shrink-0" />
-                      }
+                      {att.thumbnail ? (
+                        <div className="relative group/img flex-shrink-0">
+                          <img src={att.thumbnail} alt={att.name} className="w-10 h-10 object-cover rounded border border-gray-200 dark:border-gray-600" />
+                          <button
+                            onClick={() => openLightbox(att)}
+                            className="absolute inset-0 rounded bg-black/0 hover:bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all"
+                            title="Visualizar imagem"
+                          >
+                            <Maximize2 className="w-3 h-3 text-white" />
+                          </button>
+                        </div>
+                      ) : (
+                        <Paperclip className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                      )}
                       <span className="text-xs text-gray-700 dark:text-gray-200 flex-1 truncate">{att.name}</span>
                       <span className="text-[10px] text-gray-400 flex-shrink-0">
                         {att.size < 1024 * 1024 ? `${(att.size / 1024).toFixed(0)} KB` : `${(att.size / (1024 * 1024)).toFixed(1)} MB`}
@@ -1626,6 +1695,65 @@ export function Kanban() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Image Lightbox */}
+      {lightboxAtt && (
+        <div
+          className="fixed inset-0 z-[300] bg-black/85 flex flex-col items-center justify-center p-4"
+          onClick={closeLightbox}
+        >
+          <button
+            className="absolute top-4 right-4 p-2 text-white/70 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
+            onClick={closeLightbox}
+            title="Fechar (Esc)"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <div
+            className="relative flex flex-col items-center gap-3 max-w-full max-h-full"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="relative flex items-center justify-center">
+              {lightboxAtt.thumbnail && !lightboxBlobUrl && (
+                <img
+                  src={lightboxAtt.thumbnail}
+                  alt={lightboxAtt.name}
+                  className="max-w-[85vw] max-h-[80vh] object-contain rounded"
+                  style={{ filter: lightboxLoading ? 'blur(6px)' : undefined }}
+                />
+              )}
+              {lightboxBlobUrl && (
+                <img
+                  src={lightboxBlobUrl}
+                  alt={lightboxAtt.name}
+                  className="max-w-[85vw] max-h-[80vh] object-contain rounded shadow-2xl"
+                />
+              )}
+              {!lightboxAtt.thumbnail && !lightboxBlobUrl && (
+                <div className="w-32 h-32 flex items-center justify-center">
+                  <div className="w-8 h-8 border-4 border-white/30 border-t-white rounded-full animate-spin" />
+                </div>
+              )}
+              {lightboxLoading && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="w-8 h-8 border-4 border-white/30 border-t-white rounded-full animate-spin" />
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-3">
+              <p className="text-white/60 text-xs">{lightboxAtt.name}</p>
+              <button
+                onClick={() => downloadAttachment(lightboxAtt)}
+                className="flex items-center gap-1.5 text-xs text-white/60 hover:text-white px-2 py-1 rounded hover:bg-white/10 transition-colors"
+                title="Baixar original"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Baixar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ToastContainer toasts={toasts} onDismiss={dismiss} />
     </div>
