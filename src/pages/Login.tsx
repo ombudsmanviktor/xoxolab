@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, Mail, Lock, Github, GitBranch, FlaskConical, Sun, Moon } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useTheme } from '@/contexts/ThemeContext'
@@ -12,7 +12,12 @@ import type { GitHubConfig } from '@/lib/github'
 export function Login() {
   const { signIn, signInDemo, session } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const { isDark, toggle } = useTheme()
+
+  // In-app path the user was trying to reach before being sent to login (e.g. a shared post link)
+  const from = (location.state as { from?: string } | null)?.from
+  const destination = from && from.startsWith('/') && !from.startsWith('//') ? from : '/projects'
 
   const [email, setEmail] = useState('')
   const [pat, setPat] = useState('')
@@ -23,8 +28,8 @@ export function Login() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (session) navigate('/projects', { replace: true })
-  }, [session, navigate])
+    if (session) navigate(destination, { replace: true })
+  }, [session, navigate, destination])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -63,7 +68,7 @@ export function Login() {
       return
     }
 
-    navigate('/projects', { replace: true })
+    navigate(destination, { replace: true })
   }
 
   return (
@@ -200,7 +205,11 @@ export function Login() {
             className="w-full gap-2 text-purple-700 border-purple-200 hover:bg-purple-50"
             onClick={() => {
               signInDemo()
-              navigate(`/projects/${DEMO_PROJECT_ID}/avisos`, { replace: true })
+              // Demo data is in-memory: only honour a destination that points into the demo project
+              navigate(
+                destination.includes(`/${DEMO_PROJECT_ID}/`) ? destination : `/projects/${DEMO_PROJECT_ID}/avisos`,
+                { replace: true }
+              )
             }}
           >
             <FlaskConical className="w-4 h-4" />

@@ -14,7 +14,7 @@ import { ptBR } from 'date-fns/locale'
 import { useAuth } from '@/contexts/AuthContext'
 import { useProject } from '@/contexts/ProjectContext'
 import { loadKanbanCards, saveKanbanCard, deleteKanbanCard, loadEventos, uploadKanbanAttachment } from '@/lib/storage'
-import { getGitHubConfig, readFileBinary } from '@/lib/github'
+import { fetchAttachmentBlob, downloadAttachmentFile } from '@/lib/attachments'
 import { sendMentionNotification } from '@/lib/emailjs'
 import { extractMentions, generateId, formatDate, formatDateTime, todayISO } from '@/lib/utils'
 import { getPlatform, PLATFORMS, getPlatformBorderColor } from '@/lib/platforms'
@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { MarkdownEditor, MarkdownRenderer } from '@/components/shared/MarkdownEditor'
 import { ImageCarousel } from '@/components/shared/ImageCarousel'
+import { PostLightbox } from '@/components/shared/PostLightbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/useToast'
 import { ToastContainer } from '@/components/ui/toast'
@@ -148,6 +149,7 @@ function KanbanCardView({
   onInlineSave,
   onMarkRevisado,
   onPreviewImage,
+  onShare,
 }: {
   card: KanbanCard
   onEdit: () => void
@@ -158,6 +160,7 @@ function KanbanCardView({
   onInlineSave?: (patch: Partial<KanbanCard>) => void
   onMarkRevisado?: () => void
   onPreviewImage?: (att: Attachment) => void
+  onShare?: () => void
 }) {
   const [showLog, setShowLog] = useState(false)
   const [isDragOver, setIsDragOver] = useState(false)
@@ -278,6 +281,13 @@ function KanbanCardView({
             </div>
           )}
         </div>
+        <button
+          onClick={e => { e.stopPropagation(); onShare?.() }}
+          className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 text-gray-400 hover:text-purple-600 flex-shrink-0"
+          title="Copiar link de compartilhamento (requer login)"
+        >
+          <Share2 className="w-3.5 h-3.5" />
+        </button>
         <button
           onClick={e => { e.stopPropagation(); onEdit() }}
           className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 text-gray-400 hover:text-purple-600 flex-shrink-0"
@@ -498,8 +508,7 @@ export function Kanban() {
   const [attachUploading, setAttachUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const dialogFileRef = useRef<HTMLInputElement>(null)
-  const [lightbox, setLightbox] = useState<{ images: Attachment[]; index: number } | null>(null)
-  const [lightboxCurrent, setLightboxCurrent] = useState(0)
+  const [lightbox, setLightbox] = useState<{ images: Attachment[]; index: number; caption: string } | null>(null)
 
   const { data: rawKanbanCards = [] } = useQuery({
     queryKey: ['kanban', projectId],
@@ -942,25 +951,10 @@ export function Kanban() {
     }
   }
 
-  /**
-   * Fetch an attachment at full original quality via the GitHub Contents API
-   * (Accept: application/vnd.github.raw).  Using api.github.com instead of
-   * raw.githubusercontent.com avoids the CORS restriction that prevents
-   * sending Authorization headers to the wildcard-origin CDN endpoint.
-   */
-  async function fetchAttachmentBlob(att: Attachment): Promise<Blob> {
-    // Demo-mode uploads live only in memory as blob: URLs
-    if (att.url?.startsWith('blob:')) return (await fetch(att.url)).blob()
-    const cfg = getGitHubConfig()
-    if (!cfg) throw new Error('GitHub não configurado')
-    return readFileBinary(cfg, att.path)
-  }
-
-  function openLightbox(att: Attachment, siblings: Attachment[] = [att]) {
+  function openLightbox(att: Attachment, siblings: Attachment[], caption: string) {
     const images = siblings.filter(a => a.type.startsWith('image/'))
     const index = Math.max(images.findIndex(a => a.id === att.id), 0)
-    setLightboxCurrent(index)
-    setLightbox({ images: images.length ? images : [att], index })
+    setLightbox({ images: images.length ? images : [att], index, caption })
   }
 
   function handleAttachmentDragEnd(result: DropResult) {
@@ -974,29 +968,22 @@ export function Kanban() {
     })
   }
 
-  function closeLightbox() {
-    setLightbox(null)
-  }
-
-  useEffect(() => {
-    if (!lightbox) return
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') closeLightbox() }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [lightbox])
-
   /** Download a single attachment at full original resolution */
   async function downloadAttachment(att: Attachment) {
     try {
-      const blob = await fetchAttachmentBlob(att)
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = att.name
-      a.click()
-      URL.revokeObjectURL(url)
+      await downloadAttachmentFile(att)
     } catch (err) {
       toast({ title: 'Erro ao baixar arquivo', description: String(err), variant: 'destructive' })
+    }
+  }
+
+  async function copyShareLink(card: KanbanCard) {
+    const url = `${window.location.origin}${window.location.pathname}#/share/${projectId}/${card.id}`
+    try {
+      await navigator.clipboard.writeText(url)
+      toast({ title: 'Link copiado', description: 'Só abre para quem fizer login no app.' })
+    } catch {
+      toast({ title: 'Não foi possível copiar o link', description: url, variant: 'destructive' })
     }
   }
 
@@ -1366,7 +1353,8 @@ export function Kanban() {
                                       onDownloadCard={fmt => handleDownloadCard(card, fmt)}
                                       onInlineSave={patch => handleInlineSave(card, patch)}
                                       onMarkRevisado={() => handleMarkRevisado(card)}
-                                      onPreviewImage={att => openLightbox(att, card.attachments ?? [])}
+                                      onPreviewImage={att => openLightbox(att, card.attachments ?? [], card.description)}
+                                      onShare={() => copyShareLink(card)}
                                     />
                                   </div>
                                 )}
@@ -1648,7 +1636,7 @@ export function Kanban() {
                                       <div className="relative group/img flex-shrink-0">
                                         <img src={att.thumbnail} alt={att.name} className="w-10 h-10 object-cover rounded border border-gray-200 dark:border-gray-600" />
                                         <button
-                                          onClick={() => openLightbox(att, cardAttachments)}
+                                          onClick={() => openLightbox(att, cardAttachments, cardDesc)}
                                           className="absolute inset-0 rounded bg-black/0 hover:bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all"
                                           title="Visualizar imagem"
                                         >
@@ -1736,43 +1724,16 @@ export function Kanban() {
         </DialogContent>
       </Dialog>
 
-      {/* Image Lightbox — same carousel as the card preview */}
+      {/* Post preview lightbox: carousel + caption */}
       {lightbox && (
-        <div
-          className="fixed inset-0 z-[300] bg-black/85 flex flex-col items-center justify-center p-4"
-          onClick={closeLightbox}
-        >
-          <button
-            className="absolute top-4 right-4 p-2 text-white/70 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
-            onClick={closeLightbox}
-            title="Fechar (Esc)"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <div className="w-full max-w-5xl space-y-3" onClick={e => e.stopPropagation()}>
-            <ImageCarousel
-              images={lightbox.images}
-              initialIndex={lightbox.index}
-              fetchBlob={fetchAttachmentBlob}
-              height="min(78vh, 52rem)"
-              dark
-              onIndexChange={setLightboxCurrent}
-            />
-            {lightbox.images[lightboxCurrent] && (
-              <div className="flex items-center justify-center gap-3">
-                <p className="text-white/60 text-xs">{lightbox.images[lightboxCurrent].name}</p>
-                <button
-                  onClick={() => downloadAttachment(lightbox.images[lightboxCurrent])}
-                  className="flex items-center gap-1.5 text-xs text-white/60 hover:text-white px-2 py-1 rounded hover:bg-white/10 transition-colors"
-                  title="Baixar original"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Baixar
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+        <PostLightbox
+          images={lightbox.images}
+          initialIndex={lightbox.index}
+          caption={lightbox.caption}
+          fetchBlob={fetchAttachmentBlob}
+          onDownload={downloadAttachment}
+          onClose={() => setLightbox(null)}
+        />
       )}
 
       <ToastContainer toasts={toasts} onDismiss={dismiss} />

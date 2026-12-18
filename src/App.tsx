@@ -19,6 +19,7 @@ import { Equipe } from '@/pages/Equipe'
 import { Senhas } from '@/pages/Senhas'
 import { EfemeridesEmbed } from '@/pages/EfemeridesEmbed'
 import { FileDownload } from '@/pages/FileDownload'
+import { PostShare } from '@/pages/PostShare'
 import { NotFound } from '@/pages/NotFound'
 
 const queryClient = new QueryClient({
@@ -47,6 +48,7 @@ export default function App() {
               <Route path="/projects" element={<Projects />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/file/:projectId/:templateId" element={<FileDownload />} />
+              <Route path="/share/:projectId/:cardId" element={<PostShare />} />
               <Route path="/projects/:projectId" element={<ProjectLayout />}>
                 <Route index element={<Navigate to="avisos" replace />} />
                 <Route path="avisos" element={<Avisos />} />
