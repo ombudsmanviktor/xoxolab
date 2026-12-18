@@ -2,7 +2,7 @@
 
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.22756575-blue)](https://doi.org/10.5281/zenodo.22756575)
 
-O xoxoLAB é uma ferramenta web de gestão editorial colaborativa que reúne em uma única interface nove instrumentos de trabalho para equipes de comunicação e mídias sociais: quadro de avisos, pautas, conteúdos, kanban, efemérides, políticas, recursos, equipe e senhas, todos conectados por um sistema de @menções que notifica colaboradores em tempo real. Os dados são armazenados diretamente no repositório GitHub privado da própria equipe, sem servidor intermediário, e múltiplos projetos podem ser gerenciados simultaneamente por diferentes grupos de colaboradores, cada um com seu próprio espaço isolado de trabalho.
+O xoxoLAB é uma ferramenta web de gestão editorial colaborativa que reúne em uma única interface nove instrumentos de trabalho para equipes de comunicação e mídias sociais: quadro de avisos, pautas, conteúdos, kanban, efemérides, políticas, recursos, equipe e senhas, todos conectados por um sistema de @menções que notifica colaboradores por e-mail. Os posts em preparação podem ser pré-visualizados como num carrossel do Instagram (imagens + legenda) e compartilhados por link restrito a login. Os dados são armazenados diretamente no repositório GitHub privado da própria equipe, sem servidor intermediário, e múltiplos projetos podem ser gerenciados simultaneamente por diferentes grupos de colaboradores, cada um com seu próprio espaço isolado de trabalho.
 
 <img src="screenshots/ombudsman-logo.png" alt="Desenvolvido por Viktor Chagas" align="right" width="100">O software foi desenvolvido por [Viktor Chagas](https://scholar.google.com/citations?user=F02DKoAAAAAJ&hl=en) e pelo [coLAB/UFF](http://colab-uff.github.io), com auxílio do Claude Code Sonnet 4.6 para as tarefas de programação. Os autores agradecem a Rafael Cardoso Sampaio pelos comentários e sugestões de adoção de ferramentas de IA, que levaram ao planejamento inicial da aplicação.
 
@@ -38,6 +38,17 @@ Os dados ficam inteiramente no seu repositório GitHub privado.
 
 ![Projetos](screenshots/01-projects.png)
 
+#### Interface
+
+- **Sidebar recolhível** (desktop): o botão ao lado do logo do app recolhe a barra lateral em uma faixa de ícones (com tooltips) e expande a área de trabalho; o padrão é sempre expandida
+- **Modo escuro** persistente, alternável pelo botão no rodapé da sidebar (ou na topbar, no mobile)
+- **Preview de cards**: em Avisos e Kanban, um clique no card abre a pré-visualização; o ícone de lápis abre a edição
+
+<p align="center">
+  <img src="screenshots/11-sidebar-colapsada.png" alt="Sidebar recolhida" width="49%">
+  <img src="screenshots/12-modo-escuro.png" alt="Modo escuro" width="49%">
+</p>
+
 
 ### 2. Quadro de Avisos
 
@@ -46,7 +57,7 @@ Um quadro de recados colaborativo organizado como uma Matriz Eisenhower, para pr
 ![Quadro de Avisos](screenshots/02-avisos.png)
 
 - **4 Quadrantes** organizados por eixos de Iminência (horizontal) e Empenho (vertical): Crítico, Estrutural, Operacional, Residual
-- Cards com título, descrição em Markdown, prioridade, suporte a @menções
+- Cards com título, descrição em Markdown, prioridade, suporte a @menções; clique no card abre o preview (Markdown renderizado) e o lápis abre a edição
 - Clique no marcador colorido arquiva o card na área "Concluídos" (colapsável)
 - **Export**: PNG, PDF (paisagem), Excel, Markdown
 
@@ -82,18 +93,33 @@ Visão geral de todos os conteúdos em produção. O módulo Conteúdos é um co
 
 ### 5. Kanban
 
-Quadro de gestão de conteúdo por etapas com timeline visual. Após a produção do conteúdo, o Kanban funciona para gerenciar a divulgação em plataformas digitais de mídias sociais. Organizado em cinco colunas (Planejamento, Criação, Revisão/Aprovação, Agendamento e Publicação), o módulo recebe os conteúdos produzidos e planeja sua divulgação nas redes, permitindo atribuição de funções a membros da equipe, agendamento para publicação futura, e sincronização com Efemérides importantes através do controle da linha do tempo.
+Quadro de gestão de conteúdo por etapas com timeline visual. Após a produção do conteúdo, o Kanban funciona para gerenciar a divulgação em plataformas digitais de mídias sociais. Organizado em cinco colunas (Planejamento, Criação, Revisão/Aprovação, Agendamento e Publicação), o módulo recebe os conteúdos produzidos e planeja sua divulgação nas redes, permitindo atribuição de funções a membros da equipe, agendamento para publicação futura, e sincronização com Efemérides importantes através do controle da linha do tempo. As imagens anexadas podem ser reordenadas e pré-visualizadas como num carrossel de Instagram, com a descrição do card funcionando como legenda do post.
 
 ![Kanban](screenshots/05-kanban.png)
 
 - **5 colunas**: Planejamento · Criação · Revisão/Aprovação · Agendamento · Publicação (oculta por padrão)
 - Cards com: título, descrição Markdown, plataformas de publicação, responsável, revisor, previsão de publicação e data de agendamento
-- **Pendências automáticas**: pílula PENDENTE em Agendamento sem data; pílula PENDENTE em Revisão/Aprovação sem revisor
+- **Clique no card** abre o preview; o **lápis** abre a edição; o ícone de **compartilhar** (ao lado do lápis) copia o link do post; edição inline por duplo clique no título e na descrição
+- **Pendências automáticas**: pílula PENDENTE em Agendamento sem data; pílula PENDENTE em Revisão/Aprovação sem revisor; o revisor pode marcar o card como **Revisado** (o responsável é notificado)
 - **Agendamento automático**: quando a data de agendamento é atingida, o card migra para Publicação; arrastar de Publicação de volta apaga a data de agendamento
-- Cards com imagens/vídeos anexados via drag-and-drop ou botão de upload; thumbnails exibidos no card e na interface de edição
+- **Anexos de mídia**: imagens e vídeos (até 50 MB cada) via drag-and-drop ou botão de upload; thumbnails no card; **download individual** de cada anexo no arquivo original, em resolução completa
+- **Ordem das mídias**: no diálogo de edição, arraste os anexos pela alça ⠿ para reordená-los; a ordem é salva e vale para o card, o carrossel e o lightbox
+- **Lightbox**: o ícone de ampliar nos thumbnails (card e edição) abre a imagem em tela cheia, sem precisar baixá-la, e permite navegar pelas demais imagens do card
+
+<p align="center">
+  <img src="screenshots/05a-kanban-editar.png" alt="Edição de card com reordenação de mídias" width="49%">
+  <img src="screenshots/05b-kanban-preview.png" alt="Preview do card em carrossel" width="49%">
+</p>
+
+- **Preview em carrossel**: as imagens aparecem ampliadas, como num post do Instagram — setas, pontos, contador, teclado (← →) e gesto de arrastar — e a **Descrição** do card aparece como **legenda** logo abaixo
+- **Link de compartilhamento**: o ícone de compartilhar copia um permalink (`#/share/projeto/card`). Quem recebe o link faz login e cai direto no preview do post, com as imagens em carrossel e a legenda. O acesso é restrito a quem tem login no app com acesso ao mesmo repositório
+
+![Post compartilhado](screenshots/05c-kanban-post-compartilhado.png)
+
 - Log de auditoria por card (ações timestampadas: criação, movimentação, atribuição, edição)
-- **Download individual de card**: Markdown, DOCX ou ZIP (inclui mídia anexada); exporta apenas título e texto
+- **Download individual de card**: Markdown, DOCX ou ZIP (texto + mídias originais)
 - **Timeline** acima do quadro: chips coloridos por plataforma, zoom in/out, sincronizada com a largura do board
+- **Notificações por e-mail** (EmailJS) ao responsável, ao revisor e a @menções, com erros de envio exibidos em toast
 - **Export**: PNG/PDF/Excel/CSV/Markdown do board
 
 
@@ -132,6 +158,7 @@ Central de links úteis, documentação e arquivos de template. Armazene aqui lo
 
 - **Aba Links**: lista de recursos externos com título, URL, descrição e categoria; auto-fetch do título da página
 - **Aba Templates**: upload de arquivos para o repositório GitHub (`recursos/templates/`); download autenticado via GitHub API; aviso para arquivos >50MB
+- **Copiar link**: botão em templates e documentos que copia um link permanente do app (`#/file/projeto/arquivo`); quem abre o link faz login e baixa o arquivo
 - Ordenação e organização por categorias
 
 
@@ -154,6 +181,7 @@ Cofre de credenciais armazenadas no repositório GitHub privado.
 
 - Tabela com linhas expansíveis (serviço pai + múltiplas contas filho)
 - Colunas: plataforma, serviço, URL, login, senha (oculta por padrão com toggle), notas
+- **Copiar senha**: ícone ao lado do olho copia a senha para a área de transferência, com confirmação visual (✓)
 - Suporte a plataformas customizadas ("Outra…") com campo de texto livre
 - Adição e edição inline ou via dialog
 - Armazenado em `senhas/senhas.yaml` no repositório privado da equipe
@@ -161,7 +189,7 @@ Cofre de credenciais armazenadas no repositório GitHub privado.
 
 ---
 
-# 🚀 Instalação do pqLAB — Passo a passo
+# 🚀 Instalação do xoxoLAB — Passo a passo
 
 ## Estrutura de Dados no GitHub
 
@@ -286,7 +314,7 @@ O xoxoLAB suporta notificações por @menção e lembretes de efemérides via **
    - Template ID
    - Public Key
   
-5. A partir daí, sempre que alguém usar @email em Avisos, Pautas, Kanban ou Políticas, o usuário mencionado receberá um e-mail automaticamente. Lembretes de Efemérides (7 dias e 1 dia antes) também são enviados quando o app está aberto.
+5. A partir daí, sempre que alguém usar @email em Avisos, Pautas, Kanban ou Políticas, o usuário mencionado receberá um e-mail automaticamente; o mesmo vale para a designação de responsável e de revisor no Kanban. Se o envio falhar (ou o EmailJS não estiver configurado), o app avisa com uma mensagem de erro em vez de indicar sucesso. Lembretes de Efemérides (7 dias e 1 dia antes) também são enviados quando o app está aberto.
 
 
 ## Configuração da integração com o Google Calendar (opcional)
@@ -324,7 +352,7 @@ A integração é opcional e requer um Client ID OAuth do Google Cloud. Siga os 
 | **Quadro de Avisos** | Matriz Eisenhower para priorização de avisos por iminência e empenho |
 | **Pautas** | Lista de ideias editoriais por seções com DnD, encaminhamento para Conteúdos |
 | **Conteúdos** | Tabela-roadmap de conteúdos em produção; integra Pautas → Kanban |
-| **Kanban** | Quadro editorial com 5 colunas, agendamento automático, mídia e timeline |
+| **Kanban** | Quadro editorial com 5 colunas, agendamento automático, mídias reordenáveis, preview em carrossel, link de compartilhamento e timeline |
 | **Efemérides** | Calendário com recorrências, import ICS com undo e Google Calendar |
 | **Políticas** | Wiki editorial com exportação em PDF, DOCX e Markdown |
 | **Recursos** | Links úteis, documentação e templates de arquivos |
@@ -333,11 +361,49 @@ A integração é opcional e requer um Client ID OAuth do Google Cloud. Siga os 
 
 ## Changelog
 
-### v0.9β — 18 de maio–28 de julho de 2026 · DOI [10.5281/zenodo.22756575](https://doi.org/10.5281/zenodo.22756575) (versão atual estável)
+### v0.10β — 17 de setembro–17 de dezembro de 2026 (versão atual estável)
+
+#### Preview de posts: lightbox, carrossel, mídias reordenáveis e link de compartilhamento
+
+#### Novas funcionalidades
+
+- **Kanban — lightbox de imagens**: ícone de ampliar nos thumbnails (no card e no diálogo de edição) abre a imagem em tela cheia sem precisar baixá-la; o original é carregado pela API do GitHub enquanto o thumbnail desfocado serve de placeholder; fecha com Esc ou clique fora, e traz botão Baixar
+
+- **Kanban — reordenação de mídias por drag-and-drop**: no diálogo de edição, os anexos exibem alça de arraste e número de posição; a nova ordem é salva com o card e vale para os thumbnails, o carrossel e o lightbox
+
+- **Kanban — preview em carrossel estilo Instagram**: ao clicar no card, as imagens aparecem ampliadas, uma a uma, com setas, pontos indicadores, contador (1/N), navegação por teclado (← →) e gesto de arrastar; a Descrição do card é exibida como legenda abaixo do carrossel; vídeos e outros anexos continuam listados à parte
+
+- **Kanban — lightbox em carrossel com legenda**: o lightbox aberto pelos thumbnails passa a reutilizar o carrossel, navegando por todas as imagens do card, e exibe a legenda (componente `PostLightbox`)
+
+- **Kanban — link de compartilhamento do post**: ícone de compartilhar ao lado do lápis em cada card copia um permalink (`#/share/:projectId/:cardId`); quem o abre faz login e cai direto no preview do post, com as imagens em carrossel e a legenda; o acesso depende de login no app com acesso ao mesmo repositório
+
+- **README — novos prints**: todas as telas foram recapturadas e foram adicionados prints da edição de cards, do carrossel, do post compartilhado, da sidebar recolhida e do modo escuro
+
+#### Melhorias
+
+- **Login com retorno ao destino**: ao ser enviado ao login por um link interno (como o de um post compartilhado), o usuário volta à página pedida depois de autenticar, em vez de ir sempre para a lista de projetos
+
+- **Modo demonstração**: anexos enviados em memória (URLs `blob:`) passam a abrir no lightbox, no carrossel e no download
+
+#### Correções
+
+- Esc no lightbox fecha apenas o lightbox, sem fechar também o diálogo de edição que estiver por baixo
+
+- O item arrastado na lista de anexos é renderizado fora do diálogo, evitando o deslocamento causado pela centralização do diálogo por `transform`
+
+---
+
+### v0.9β — 25 de abril–14 de setembro de 2026 · DOI [10.5281/zenodo.22756575](https://doi.org/10.5281/zenodo.22756575)
 
 #### Download autenticado de anexos, sidebar colapsável e copiar senha
 
 #### Novas funcionalidades
+
+- **Preview de cards em Avisos e Kanban**: um clique simples no card abre a pré-visualização (com Markdown renderizado); o ícone de lápis passa a abrir a edição, e o botão Editar fica no rodapé do preview
+
+- **Recursos — copiar link**: botão para copiar o link de templates e documentos; o link copiado é o endereço do app, não a URL crua do GitHub
+
+- **Recursos — download autenticado por link**: nova rota `#/file/:projectId/:templateId` que, após o login, oferece o download do arquivo pela API do GitHub (funciona com repositório privado)
 
 - **Senhas — botão copiar**: ícone Copy adicionado ao lado do toggle de visibilidade da senha; ao clicar, copia a senha para a área de transferência e exibe ícone Check verde por 2 segundos como confirmação visual
 
@@ -346,6 +412,10 @@ A integração é opcional e requer um Client ID OAuth do Google Cloud. Siga os 
 - **Kanban — notificação ao revisor**: ao designar um revisor no card, o responsável pela revisão passa a receber notificação por email automaticamente via EmailJS
 
 #### Correções
+
+- **Pautas — excerpt com links Markdown**: o resumo das pautas deixa de ser cortado no meio de um link `[texto](url)`
+
+- **Kanban — ZIP**: o JSZip passa a ser importado de forma estática no módulo, em vez de sob demanda
 
 - **Kanban — download de anexos em resolução completa**: substituição de fetch direto a `raw.githubusercontent.com` pela GitHub Contents API (`application/vnd.github.raw`), eliminando bloqueio de CORS e contornando o limite de 1 MB imposto pela resposta base64 padrão da API
 
@@ -359,7 +429,7 @@ A integração é opcional e requer um Client ID OAuth do Google Cloud. Siga os 
 
 ---
 
-### v0.8β — 23 de abril de 2026
+### v0.8β — 23 de abril de 2026 · DOI [10.5281/zenodo.20273285](https://doi.org/10.5281/zenodo.20273285)
 
 #### Preview Markdown no Quadro de Avisos, expand/collapse em Pautas e undo com timer
 
