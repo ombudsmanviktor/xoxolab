@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import JSZip from 'jszip'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd'
@@ -6,7 +7,7 @@ import {
   Plus, ChevronRight, ChevronLeft, ZoomIn, ZoomOut,
   History, ExternalLink, X, Download, Share2, User, UserCheck,
   Calendar, CalendarCheck, ChevronDown, ChevronUp, Pencil, Paperclip, ImagePlus, Trash2,
-  FileText, FileType2, FolderArchive, BadgeCheck, Maximize2,
+  FileText, FileType2, FolderArchive, BadgeCheck, Maximize2, GripVertical,
 } from 'lucide-react'
 import { format, eachMonthOfInterval, startOfMonth, endOfMonth, addMonths, subMonths, parseISO, isValid } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -23,6 +24,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { MarkdownEditor, MarkdownRenderer } from '@/components/shared/MarkdownEditor'
+import { ImageCarousel } from '@/components/shared/ImageCarousel'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/useToast'
 import { ToastContainer } from '@/components/ui/toast'
@@ -949,6 +951,8 @@ export function Kanban() {
    * sending Authorization headers to the wildcard-origin CDN endpoint.
    */
   async function fetchAttachmentBlob(att: Attachment): Promise<Blob> {
+    // Demo-mode uploads live only in memory as blob: URLs
+    if (att.url?.startsWith('blob:')) return (await fetch(att.url)).blob()
     const cfg = getGitHubConfig()
     if (!cfg) throw new Error('GitHub não configurado')
     return readFileBinary(cfg, att.path)
@@ -965,6 +969,17 @@ export function Kanban() {
       setLightboxBlobUrl(URL.createObjectURL(blob))
     } catch { /* thumbnail serves as fallback */ }
     if (gen === lightboxGenRef.current) setLightboxLoading(false)
+  }
+
+  function handleAttachmentDragEnd(result: DropResult) {
+    const { source, destination } = result
+    if (!destination || destination.index === source.index) return
+    setCardAttachments(prev => {
+      const next = [...prev]
+      const [moved] = next.splice(source.index, 1)
+      next.splice(destination.index, 0, moved)
+      return next
+    })
   }
 
   function closeLightbox() {
@@ -1390,6 +1405,8 @@ export function Kanban() {
             const today = todayISO()
             const isOverdue = previewCard.dueDate && previewCard.dueDate < today
             const isDueSoon = previewCard.dueDate && !isOverdue && previewCard.dueDate <= new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0]
+            const previewImages = (previewCard.attachments ?? []).filter(a => a.type.startsWith('image/'))
+            const previewOthers = (previewCard.attachments ?? []).filter(a => !a.type.startsWith('image/'))
             return (
               <>
                 <DialogHeader>
@@ -1399,7 +1416,11 @@ export function Kanban() {
                     {priorityLabel && <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300">{priorityLabel}</span>}
                   </div>
                 </DialogHeader>
-                <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+                <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
+                  {previewImages.length > 0 && (
+                    <ImageCarousel key={previewCard.id} images={previewImages} fetchBlob={fetchAttachmentBlob} />
+                  )}
+                  {/* Description doubles as the caption under the carousel */}
                   {previewCard.description
                     ? <MarkdownRenderer content={previewCard.description} className="text-sm" />
                     : <p className="text-sm text-gray-400 italic">Sem descrição</p>}
@@ -1419,29 +1440,17 @@ export function Kanban() {
                     {previewCard.dueDate && <div className={cn('flex items-center gap-1', isOverdue ? 'text-red-500' : isDueSoon ? 'text-amber-500' : '')}><Calendar className="w-3.5 h-3.5" />Publicação: {formatDate(previewCard.dueDate)}</div>}
                     {previewCard.scheduledAt && <div className="flex items-center gap-1 text-purple-600 font-medium"><CalendarCheck className="w-3.5 h-3.5" />Agendado: {formatDate(previewCard.scheduledAt)}</div>}
                   </div>
-                  {(previewCard.attachments ?? []).length > 0 && (
-                    <div className="pt-2 border-t border-gray-100 dark:border-gray-700 space-y-2">
-                      <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Anexos ({previewCard.attachments.length})</p>
-                      <div className="flex flex-wrap gap-2 items-start">
-                        {previewCard.attachments.map(att =>
-                          att.type.startsWith('image/') && att.thumbnail ? (
-                            <div key={att.id} className="relative group/img flex flex-col items-center gap-0.5">
-                              <img src={att.thumbnail} alt={att.name} className="w-16 h-16 object-cover rounded border border-gray-200 dark:border-gray-600" />
-                              <button
-                                onClick={() => openLightbox(att)}
-                                className="absolute top-0 inset-x-0 h-16 rounded bg-black/0 hover:bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all"
-                                title="Visualizar imagem"
-                              >
-                                <Maximize2 className="w-4 h-4 text-white" />
-                              </button>
-                              <span className="text-[9px] text-gray-400 max-w-[64px] truncate">{att.name}</span>
-                            </div>
-                          ) : (
-                            <span key={att.id} className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-                              <Paperclip className="w-3 h-3" />{att.name}
-                            </span>
-                          )
-                        )}
+                  {previewOthers.length > 0 && (
+                    <div className="pt-2 border-t border-gray-100 dark:border-gray-700 space-y-1">
+                      <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                        {previewImages.length > 0 ? 'Outros anexos' : 'Anexos'} ({previewOthers.length})
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {previewOthers.map(att => (
+                          <span key={att.id} className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                            <Paperclip className="w-3 h-3" />{att.name}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   )}
@@ -1610,46 +1619,88 @@ export function Kanban() {
                   onChange={e => { if (e.target.files?.length) { handleDialogAttach(e.target.files); e.target.value = '' } }}
                 />
               </div>
-              {/* Existing attachments */}
+              {/* Existing attachments — drag to reorder */}
               {cardAttachments.length > 0 && (
-                <div className="space-y-1">
-                  {cardAttachments.map(att => (
-                    <div key={att.id} className="flex items-center gap-2 bg-gray-50 dark:bg-gray-700/50 rounded px-3 py-1.5">
-                      {att.thumbnail ? (
-                        <div className="relative group/img flex-shrink-0">
-                          <img src={att.thumbnail} alt={att.name} className="w-10 h-10 object-cover rounded border border-gray-200 dark:border-gray-600" />
-                          <button
-                            onClick={() => openLightbox(att)}
-                            className="absolute inset-0 rounded bg-black/0 hover:bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all"
-                            title="Visualizar imagem"
-                          >
-                            <Maximize2 className="w-3 h-3 text-white" />
-                          </button>
+                <>
+                  {cardAttachments.length > 1 && (
+                    <p className="text-[11px] text-gray-400">Arraste pelo ícone <GripVertical className="inline w-3 h-3 -mt-0.5" /> para definir a ordem de exibição das mídias.</p>
+                  )}
+                  <DragDropContext onDragEnd={handleAttachmentDragEnd}>
+                    <Droppable droppableId="dialog-attachments">
+                      {dropProvided => (
+                        <div ref={dropProvided.innerRef} {...dropProvided.droppableProps} className="space-y-1">
+                          {cardAttachments.map((att, i) => (
+                            <Draggable key={att.id} draggableId={att.id} index={i}>
+                              {(drag, snap) => {
+                                const row = (
+                                  <div
+                                    ref={drag.innerRef}
+                                    {...drag.draggableProps}
+                                    className={cn(
+                                      'flex items-center gap-2 rounded px-3 py-1.5',
+                                      snap.isDragging
+                                        ? 'bg-white dark:bg-gray-700 shadow-lg ring-1 ring-purple-300 z-[400]'
+                                        : 'bg-gray-50 dark:bg-gray-700/50'
+                                    )}
+                                  >
+                                    {cardAttachments.length > 1 && (
+                                      <span
+                                        {...drag.dragHandleProps}
+                                        className="flex-shrink-0 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 -ml-1"
+                                        title="Arraste para reordenar"
+                                      >
+                                        <GripVertical className="w-4 h-4" />
+                                      </span>
+                                    )}
+                                    {cardAttachments.length > 1 && (
+                                      <span className="flex-shrink-0 w-4 text-center text-[10px] font-medium text-gray-400">{i + 1}</span>
+                                    )}
+                                    {att.thumbnail ? (
+                                      <div className="relative group/img flex-shrink-0">
+                                        <img src={att.thumbnail} alt={att.name} className="w-10 h-10 object-cover rounded border border-gray-200 dark:border-gray-600" />
+                                        <button
+                                          onClick={() => openLightbox(att)}
+                                          className="absolute inset-0 rounded bg-black/0 hover:bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all"
+                                          title="Visualizar imagem"
+                                        >
+                                          <Maximize2 className="w-3 h-3 text-white" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <Paperclip className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                                    )}
+                                    <span className="text-xs text-gray-700 dark:text-gray-200 flex-1 truncate">{att.name}</span>
+                                    <span className="text-[10px] text-gray-400 flex-shrink-0">
+                                      {att.size < 1024 * 1024 ? `${(att.size / 1024).toFixed(0)} KB` : `${(att.size / (1024 * 1024)).toFixed(1)} MB`}
+                                    </span>
+                                    <button
+                                      onClick={() => downloadAttachment(att)}
+                                      className="text-gray-400 hover:text-blue-500 flex-shrink-0"
+                                      title="Baixar original"
+                                    >
+                                      <Download className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      onClick={() => setCardAttachments(prev => prev.filter(a => a.id !== att.id))}
+                                      className="text-gray-300 hover:text-red-400 flex-shrink-0"
+                                      title="Remover"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                )
+                                // The dialog is centred with a CSS transform, which offsets fixed-position
+                                // drags; render the dragged row in a portal to keep it under the cursor.
+                                return snap.isDragging ? createPortal(row, document.body) : row
+                              }}
+                            </Draggable>
+                          ))}
+                          {dropProvided.placeholder}
                         </div>
-                      ) : (
-                        <Paperclip className="w-4 h-4 text-gray-400 flex-shrink-0" />
                       )}
-                      <span className="text-xs text-gray-700 dark:text-gray-200 flex-1 truncate">{att.name}</span>
-                      <span className="text-[10px] text-gray-400 flex-shrink-0">
-                        {att.size < 1024 * 1024 ? `${(att.size / 1024).toFixed(0)} KB` : `${(att.size / (1024 * 1024)).toFixed(1)} MB`}
-                      </span>
-                      <button
-                        onClick={() => downloadAttachment(att)}
-                        className="text-gray-400 hover:text-blue-500 flex-shrink-0"
-                        title="Baixar original"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => setCardAttachments(prev => prev.filter(a => a.id !== att.id))}
-                        className="text-gray-300 hover:text-red-400 flex-shrink-0"
-                        title="Remover"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                    </Droppable>
+                  </DragDropContext>
+                </>
               )}
             </div>
 
