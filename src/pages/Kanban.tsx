@@ -498,10 +498,8 @@ export function Kanban() {
   const [attachUploading, setAttachUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const dialogFileRef = useRef<HTMLInputElement>(null)
-  const [lightboxAtt, setLightboxAtt] = useState<Attachment | null>(null)
-  const [lightboxBlobUrl, setLightboxBlobUrl] = useState<string | null>(null)
-  const [lightboxLoading, setLightboxLoading] = useState(false)
-  const lightboxGenRef = useRef(0)
+  const [lightbox, setLightbox] = useState<{ images: Attachment[]; index: number } | null>(null)
+  const [lightboxCurrent, setLightboxCurrent] = useState(0)
 
   const { data: rawKanbanCards = [] } = useQuery({
     queryKey: ['kanban', projectId],
@@ -958,17 +956,11 @@ export function Kanban() {
     return readFileBinary(cfg, att.path)
   }
 
-  async function openLightbox(att: Attachment) {
-    const gen = ++lightboxGenRef.current
-    setLightboxAtt(att)
-    setLightboxBlobUrl(prev => { if (prev) URL.revokeObjectURL(prev); return null })
-    setLightboxLoading(true)
-    try {
-      const blob = await fetchAttachmentBlob(att)
-      if (gen !== lightboxGenRef.current) return
-      setLightboxBlobUrl(URL.createObjectURL(blob))
-    } catch { /* thumbnail serves as fallback */ }
-    if (gen === lightboxGenRef.current) setLightboxLoading(false)
+  function openLightbox(att: Attachment, siblings: Attachment[] = [att]) {
+    const images = siblings.filter(a => a.type.startsWith('image/'))
+    const index = Math.max(images.findIndex(a => a.id === att.id), 0)
+    setLightboxCurrent(index)
+    setLightbox({ images: images.length ? images : [att], index })
   }
 
   function handleAttachmentDragEnd(result: DropResult) {
@@ -983,18 +975,15 @@ export function Kanban() {
   }
 
   function closeLightbox() {
-    lightboxGenRef.current++
-    setLightboxBlobUrl(prev => { if (prev) URL.revokeObjectURL(prev); return null })
-    setLightboxAtt(null)
-    setLightboxLoading(false)
+    setLightbox(null)
   }
 
   useEffect(() => {
-    if (!lightboxAtt) return
+    if (!lightbox) return
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') closeLightbox() }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
-  }, [lightboxAtt]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lightbox])
 
   /** Download a single attachment at full original resolution */
   async function downloadAttachment(att: Attachment) {
@@ -1377,7 +1366,7 @@ export function Kanban() {
                                       onDownloadCard={fmt => handleDownloadCard(card, fmt)}
                                       onInlineSave={patch => handleInlineSave(card, patch)}
                                       onMarkRevisado={() => handleMarkRevisado(card)}
-                                      onPreviewImage={att => openLightbox(att)}
+                                      onPreviewImage={att => openLightbox(att, card.attachments ?? [])}
                                     />
                                   </div>
                                 )}
@@ -1659,7 +1648,7 @@ export function Kanban() {
                                       <div className="relative group/img flex-shrink-0">
                                         <img src={att.thumbnail} alt={att.name} className="w-10 h-10 object-cover rounded border border-gray-200 dark:border-gray-600" />
                                         <button
-                                          onClick={() => openLightbox(att)}
+                                          onClick={() => openLightbox(att, cardAttachments)}
                                           className="absolute inset-0 rounded bg-black/0 hover:bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-all"
                                           title="Visualizar imagem"
                                         >
@@ -1747,8 +1736,8 @@ export function Kanban() {
         </DialogContent>
       </Dialog>
 
-      {/* Image Lightbox */}
-      {lightboxAtt && (
+      {/* Image Lightbox — same carousel as the card preview */}
+      {lightbox && (
         <div
           className="fixed inset-0 z-[300] bg-black/85 flex flex-col items-center justify-center p-4"
           onClick={closeLightbox}
@@ -1760,48 +1749,28 @@ export function Kanban() {
           >
             <X className="w-5 h-5" />
           </button>
-          <div
-            className="relative flex flex-col items-center gap-3 max-w-full max-h-full"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="relative flex items-center justify-center">
-              {lightboxAtt.thumbnail && !lightboxBlobUrl && (
-                <img
-                  src={lightboxAtt.thumbnail}
-                  alt={lightboxAtt.name}
-                  className="max-w-[85vw] max-h-[80vh] object-contain rounded"
-                  style={{ filter: lightboxLoading ? 'blur(6px)' : undefined }}
-                />
-              )}
-              {lightboxBlobUrl && (
-                <img
-                  src={lightboxBlobUrl}
-                  alt={lightboxAtt.name}
-                  className="max-w-[85vw] max-h-[80vh] object-contain rounded shadow-2xl"
-                />
-              )}
-              {!lightboxAtt.thumbnail && !lightboxBlobUrl && (
-                <div className="w-32 h-32 flex items-center justify-center">
-                  <div className="w-8 h-8 border-4 border-white/30 border-t-white rounded-full animate-spin" />
-                </div>
-              )}
-              {lightboxLoading && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-8 h-8 border-4 border-white/30 border-t-white rounded-full animate-spin" />
-                </div>
-              )}
-            </div>
-            <div className="flex items-center gap-3">
-              <p className="text-white/60 text-xs">{lightboxAtt.name}</p>
-              <button
-                onClick={() => downloadAttachment(lightboxAtt)}
-                className="flex items-center gap-1.5 text-xs text-white/60 hover:text-white px-2 py-1 rounded hover:bg-white/10 transition-colors"
-                title="Baixar original"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Baixar
-              </button>
-            </div>
+          <div className="w-full max-w-5xl space-y-3" onClick={e => e.stopPropagation()}>
+            <ImageCarousel
+              images={lightbox.images}
+              initialIndex={lightbox.index}
+              fetchBlob={fetchAttachmentBlob}
+              height="min(78vh, 52rem)"
+              dark
+              onIndexChange={setLightboxCurrent}
+            />
+            {lightbox.images[lightboxCurrent] && (
+              <div className="flex items-center justify-center gap-3">
+                <p className="text-white/60 text-xs">{lightbox.images[lightboxCurrent].name}</p>
+                <button
+                  onClick={() => downloadAttachment(lightbox.images[lightboxCurrent])}
+                  className="flex items-center gap-1.5 text-xs text-white/60 hover:text-white px-2 py-1 rounded hover:bg-white/10 transition-colors"
+                  title="Baixar original"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Baixar
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

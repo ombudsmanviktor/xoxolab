@@ -11,12 +11,20 @@ export function ImageCarousel({
   images,
   fetchBlob,
   className,
+  initialIndex = 0,
+  height = 'min(52vh, 28rem)',
+  dark = false,
+  onIndexChange,
 }: {
   images: Attachment[]
   fetchBlob: (att: Attachment) => Promise<Blob>
   className?: string
+  initialIndex?: number
+  height?: string
+  dark?: boolean
+  onIndexChange?: (index: number) => void
 }) {
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(initialIndex)
   const [loaded, setLoaded] = useState<Record<string, Loaded>>({})
   const [dragDx, setDragDx] = useState(0)
   const [dragging, setDragging] = useState(false)
@@ -29,6 +37,8 @@ export function ImageCarousel({
   const count = images.length
   const cur = Math.min(index, Math.max(count - 1, 0))
   const idsKey = images.map(a => a.id).join('|')
+
+  useEffect(() => { onIndexChange?.(cur) }, [cur]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const gen = genRef.current
@@ -94,8 +104,8 @@ export function ImageCarousel({
   return (
     <div className={cn('space-y-2', className)}>
       <div
-        className="relative overflow-hidden rounded-lg bg-gray-100 dark:bg-black/40 select-none"
-        style={{ height: 'min(52vh, 28rem)', touchAction: 'pan-y' }}
+        className={cn('relative overflow-hidden rounded-lg select-none', dark ? 'bg-transparent' : 'bg-gray-100 dark:bg-black/40')}
+        style={{ height, touchAction: 'pan-y' }}
         onPointerDown={e => {
           if (count < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return
           dragStartRef.current = e.clientX
