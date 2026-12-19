@@ -12,13 +12,27 @@ O xoxoLAB é uma ferramenta web de gestão editorial colaborativa que reúne em 
 
 O xoxoLAB é desenvolvido em TypeScript com React 19 como framework de interface, utilizando Vite 7 como bundler e servidor de desenvolvimento. A estilização é feita com Tailwind CSS v4 via plugin oficial para Vite, e os componentes de interface são construídos diretamente sobre primitivos Radix UI com utilitários cva, clsx e tailwind-merge. O roteamento é feito com React Router v7 com rotas aninhadas por projeto, e o gerenciamento de dados assíncronos é feito com TanStack Query v5. Recursos adicionais incluem @hello-pangea/dnd para drag-and-drop em pautas e kanban, date-fns para manipulação de datas, react-markdown com remark-gfm para renderização de Markdown, jsPDF e jspdf-autotable para exportação em PDF, html2canvas para exportação em PNG, xlsx para planilhas, docx para documentos Word e js-yaml para serialização dos dados, além de @emailjs/browser para notificações opcionais por e-mail.
 
-Toda a persistência de dados ocorre diretamente em um repositório GitHub privado da equipe por meio da GitHub Contents API (REST), sem banco de dados externo. Os dados são armazenados em arquivos YAML organizados por projeto e por módulo no repositório. O projeto não depende de nenhum serviço de backend próprio — o navegador se comunica diretamente com a API do GitHub, e cada colaborador autentica-se com seu próprio Personal Access Token.
+Toda a persistência de dados ocorre diretamente em um repositório GitHub privado da equipe por meio da GitHub Contents API (REST), sem banco de dados externo. Os dados são armazenados em arquivos YAML organizados por projeto e por módulo no repositório. O projeto não depende de nenhum serviço de backend próprio — o navegador se comunica diretamente com a API do GitHub, e cada colaborador autentica-se com sua própria chave de acesso (PAT) do GitHub.
 
 ---
 
-## :clapper: Tutorial
+## :rocket: Como começar
 
-<a href="https://www.loom.com/share/287300e4c8a34d969248bb3a1f91b4cb"><img src="screenshots/tutorial_xoxolab.png"></a>
+### Sem instalar nada (recomendado)
+
+Acesse [xoxolab.colab.meme](https://xoxolab.colab.meme) e clique em **“É seu primeiro acesso? Comece aqui”** ([guia direto](https://xoxolab.colab.meme/#/primeiro-acesso)). Você só precisa de uma conta no GitHub:
+
+1. Crie um repositório **privado** para os dados.
+2. Gere uma chave restrita (*fine-grained*, `github_pat_…`), válida só para esse repositório, com `Contents: Read and write` e sem vencimento.
+3. Informe seu email e a chave para conectar.
+
+Nos acessos seguintes, informe seu email, o nome do repositório e a chave.
+
+**Equipes:** quem cria o repositório convida os demais em *Settings → Collaborators*. O GitHub não permite chave restrita a colaboradores de um repositório pessoal de outra pessoa; eles precisam de uma chave clássica com escopo `repo` (que dá acesso a todos os repositórios da própria conta), ou a equipe pode manter o repositório em uma organização.
+
+### Instalação própria (opcional)
+
+Se preferir uma cópia independente, faça um [fork](#instalação).
 
 ## :gem: Módulos
 
@@ -214,7 +228,7 @@ users/
 
 ## Instalação
 
-### Opção 1 — Deploy próprio via Fork (recomendado)
+### Opção 1 — Deploy próprio via Fork
 
 Hospede sua própria instância no GitHub Pages em menos de 5 minutos.
 
@@ -247,6 +261,8 @@ A aplicação estará disponível em:
 https://SEU_USUARIO.github.io/xoxolab/
 ```
 
+Abra esse endereço e siga o **Primeiro acesso** na própria aplicação.
+
 #### PASSO 6. Domínio customizado (opcional)
 
 1. Edite `public/CNAME` com o seu domínio
@@ -266,7 +282,7 @@ Use *Sync fork → Update branch* na página do fork. O deploy ocorre automatica
 - **Node.js** 18 ou superior
 - **npm** 9 ou superior
 - Conta no **GitHub** com um repositório privado para armazenar os dados
-- **GitHub Personal Access Token (PAT)** com escopo `repo`
+- **GitHub Personal Access Token (PAT)**: restrito ao repositório de dados (`Contents: Read and write`) ou clássico com escopo `repo`
 
 #### PASSO 1.
 
@@ -309,7 +325,7 @@ O xoxoLAB suporta notificações por @menção e lembretes de efemérides via **
 
 3. Anote os três valores: Service ID, Template ID e Public Key (em Account → API Keys)
    
-4. Na tela de login do xoxoLAB, expanda a seção **Notificações por Email** e informe:
+4. No xoxoLAB, abra **Configurações da conta** e informe:
    - Service ID
    - Template ID
    - Public Key
@@ -331,7 +347,7 @@ A integração é opcional e requer um Client ID OAuth do Google Cloud. Siga os 
 
 5. Tipo de aplicativo: Aplicativo da Web
 
-6. Em Origens JavaScript autorizadas, adicione a URL da sua instância do xoxoLAB (ex: https://xoxolab.ombudsmanviktor.me)
+6. Em Origens JavaScript autorizadas, adicione a URL da sua instância do xoxoLAB (ex: https://xoxolab.colab.meme)
 
 7. Copie o Client ID gerado
 
@@ -361,7 +377,27 @@ A integração é opcional e requer um Client ID OAuth do Google Cloud. Siga os 
 
 ## Changelog
 
-### v0.10β — 17 de setembro–17 de dezembro de 2026 (versão atual estável)
+### v0.20β — 19 de dezembro de 2026 (versão atual estável)
+
+#### Primeiro acesso guiado, sem fork
+
+A numeração salta de 0.10 para 0.20 para marcar a mudança na forma de começar a usar o xoxoLAB.
+
+#### Novas funcionalidades
+
+- **Página Primeiro Acesso** (`#/primeiro-acesso`): três passos com links já preenchidos para criar o repositório privado e a chave restrita; a conexão confere a chave, exige repositório privado e testa a escrita gravando `xoxolab.md`; inclui orientação para quem foi convidado para uma equipe, dúvidas comuns e passos para o fork
+
+- **Login simplificado**: email, nome do repositório e chave; o dono é descoberto pela própria chave, e usuário/organização e branch ficam em opções avançadas (o formato `dono/repositorio` continua aceito); os campos funcionam com gerenciadores de senhas
+
+#### Correções
+
+- Entrar com uma conta real passa a encerrar o modo demonstração
+
+- Acessos por HTTP são redirecionados para HTTPS
+
+---
+
+### v0.10β — 17 de setembro–17 de dezembro de 2026
 
 #### Preview de posts: lightbox, carrossel, mídias reordenáveis e link de compartilhamento
 
@@ -616,3 +652,11 @@ Primeira versão pública do xoxoLAB. Plataforma web estática (React 19 + TypeS
 ---
 
 *xoxoLAB — Gestão editorial colaborativa · um projeto desenvolvido por [coLAB/UFF](https://colab-uff.github.io/)*
+
+---
+
+## :clapper: Tutorial em vídeo (deprecado)
+
+O vídeo abaixo mostra o processo antigo de instalação e login e não reflete o **Primeiro acesso** atual.
+
+<a href="https://www.loom.com/share/287300e4c8a34d969248bb3a1f91b4cb"><img src="screenshots/tutorial_xoxolab.png"></a>

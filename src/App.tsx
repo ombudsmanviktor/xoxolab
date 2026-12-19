@@ -6,6 +6,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { ProjectLayout } from '@/components/layout/ProjectLayout'
 import { ProtectedRoute } from '@/components/layout/ProtectedRoute'
 import { Login } from '@/pages/Login'
+import { PrimeiroAcesso } from '@/pages/PrimeiroAcesso'
 import { Projects } from '@/pages/Projects'
 import { Settings } from '@/pages/Settings'
 import { Avisos } from '@/pages/Avisos'
@@ -36,6 +37,7 @@ export default function App() {
         <HashRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/primeiro-acesso" element={<PrimeiroAcesso />} />
             <Route path="/embed/efemerides/:data" element={<EfemeridesEmbed />} />
             <Route
               element={

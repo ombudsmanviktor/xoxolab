@@ -74,6 +74,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const result = await testConnection(githubConfig)
     if (!result.ok) return result
 
+    setDemoMode(false)
+    localStorage.removeItem(DEMO_SESSION_KEY)
     saveGitHubConfig(githubConfig)
     if (emailJSConfig) saveEmailJSConfig(emailJSConfig)
 

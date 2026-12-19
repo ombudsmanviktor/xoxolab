@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, Mail, Lock, Github, GitBranch, FlaskConical, Sun, Moon } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useTheme } from '@/contexts/ThemeContext'
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DEMO_PROJECT_ID } from '@/lib/demoStore'
+import { donoDaChave, separarRepo } from '@/lib/primeiroAcesso'
 import type { GitHubConfig } from '@/lib/github'
 
 export function Login() {
@@ -23,6 +24,7 @@ export function Login() {
   const [pat, setPat] = useState('')
   const [repo, setRepo] = useState('')
   const [branch, setBranch] = useState('main')
+  const [org, setOrg] = useState('')
   const [showPat, setShowPat] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -40,23 +42,30 @@ export function Login() {
       return
     }
 
-    const [owner, repoName] = repo.trim().split('/')
-    if (!owner || !repoName) {
-      setError('Repositório deve estar no formato: proprietário/repositório')
+    const informado = separarRepo(repo)
+    if (!informado.repo) {
+      setError('Informe o nome do repositório privado de dados.')
       return
     }
 
     if (!pat.trim()) {
-      setError('Informe o Personal Access Token do GitHub.')
+      setError('Informe sua chave secreta (PAT).')
       return
     }
 
     setLoading(true)
 
+    const owner = org.trim() || informado.owner || await donoDaChave(pat.trim())
+    if (!owner) {
+      setLoading(false)
+      setError('O GitHub não aceitou a chave. Confira se ela foi copiada inteira.')
+      return
+    }
+
     const githubConfig: GitHubConfig = {
       token: pat.trim(),
-      owner: owner.trim(),
-      repo: repoName.trim(),
+      owner,
+      repo: informado.repo,
       branch: branch.trim() || 'main',
     }
 
@@ -64,7 +73,9 @@ export function Login() {
     setLoading(false)
 
     if (!result.ok) {
-      setError(result.error ?? 'Falha ao conectar ao GitHub. Verifique suas credenciais.')
+      setError(result.error === 'Not Found'
+        ? `Não encontrei o repositório "${owner}/${informado.repo}" com essa chave. Se ele é de outra pessoa ou de uma organização, escreva dono/repositório.`
+        : result.error ?? 'Falha ao conectar ao GitHub. Verifique suas credenciais.')
       return
     }
 
@@ -115,6 +126,7 @@ export function Login() {
                 <Input
                   id="email"
                   type="email"
+                  autoComplete="email"
                   placeholder="seu@email.com"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
@@ -125,15 +137,35 @@ export function Login() {
               <p className="text-xs text-gray-400 dark:text-gray-500">Usado para identificá-lo e receber @menções</p>
             </div>
 
+            {/* Repo */}
+            <div className="space-y-1.5">
+              <Label htmlFor="repo">Nome do repositório privado de dados</Label>
+              <div className="relative">
+                <Github className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" />
+                <Input
+                  id="repo"
+                  name="username"
+                  autoComplete="username"
+                  placeholder="nomedeusuario-dados"
+                  value={repo}
+                  onChange={e => setRepo(e.target.value)}
+                  className="pl-9"
+                  required
+                />
+              </div>
+            </div>
+
             {/* PAT */}
             <div className="space-y-1.5">
-              <Label htmlFor="pat">GitHub Personal Access Token</Label>
+              <Label htmlFor="pat">Chave secreta (PAT)</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" />
                 <Input
                   id="pat"
+                  name="password"
+                  autoComplete="current-password"
                   type={showPat ? 'text' : 'password'}
-                  placeholder="ghp_xxxxxxxxxxxx"
+                  placeholder="github_pat_…"
                   value={pat}
                   onChange={e => setPat(e.target.value)}
                   className="pl-9 pr-10"
@@ -149,36 +181,24 @@ export function Login() {
               </div>
             </div>
 
-            {/* Repo */}
-            <div className="space-y-1.5">
-              <Label htmlFor="repo">Repositório GitHub</Label>
-              <div className="relative">
-                <Github className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" />
-                <Input
-                  id="repo"
-                  placeholder="proprietário/repositório"
-                  value={repo}
-                  onChange={e => setRepo(e.target.value)}
-                  className="pl-9"
-                  required
-                />
+            <details>
+              <summary className="cursor-pointer text-xs text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300">
+                Opções avançadas (organização, branch)
+              </summary>
+              <div className="grid grid-cols-2 gap-3 mt-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="org">Usuário / Org</Label>
+                  <Input id="org" placeholder="o dono da chave" value={org} onChange={e => setOrg(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="branch">Branch</Label>
+                  <div className="relative">
+                    <GitBranch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" />
+                    <Input id="branch" placeholder="main" value={branch} onChange={e => setBranch(e.target.value)} className="pl-9" />
+                  </div>
+                </div>
               </div>
-            </div>
-
-            {/* Branch */}
-            <div className="space-y-1.5">
-              <Label htmlFor="branch">Branch</Label>
-              <div className="relative">
-                <GitBranch className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" />
-                <Input
-                  id="branch"
-                  placeholder="main"
-                  value={branch}
-                  onChange={e => setBranch(e.target.value)}
-                  className="pl-9"
-                />
-              </div>
-            </div>
+            </details>
 
             {error && (
               <div className="bg-red-50 border border-red-100 rounded-lg px-4 py-3 text-sm text-red-700">
@@ -219,6 +239,12 @@ export function Login() {
             Dados de exemplo — sem persistência, sem GitHub necessário.
           </p>
         </div>
+
+        <Link to="/primeiro-acesso"
+          className="block mt-4 bg-white/80 dark:bg-gray-800/80 border border-purple-200 dark:border-purple-900 hover:border-purple-400 rounded-xl p-4 transition-colors">
+          <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">É seu primeiro acesso? Comece aqui →</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Guia passo a passo para criar o repositório privado e a chave de acesso. Basta ter uma conta no GitHub.</p>
+        </Link>
 
         <p className="text-center text-xs text-gray-400 dark:text-gray-500 mt-6">
           Dados armazenados no seu repositório GitHub privado.
