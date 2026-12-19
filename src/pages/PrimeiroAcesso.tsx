@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/contexts/AuthContext'
-import { conferirAcesso, repoUrl, tokenUrl, separarRepo, TOKEN_CLASSICO_URL } from '@/lib/primeiroAcesso'
+import { conferirAcesso, repoUrl, tokenUrl, separarRepo } from '@/lib/primeiroAcesso'
 
 const NOME_SUGERIDO = 'nomedeusuario-dados'
 const card = 'bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shadow-sm rounded-2xl p-5 sm:p-6'
@@ -156,11 +156,6 @@ export function PrimeiroAcesso() {
             <Users className="w-4 h-4 text-purple-600" /> Fui convidado para uma equipe
           </h2>
           <p>Você não precisa criar repositório. Peça a quem criou o da equipe que adicione sua conta como colaboradora (<strong>Settings → Collaborators</strong>) e inclua seu email no projeto. Aceite o convite do GitHub.</p>
-          <p><strong>Se o repositório é de uma conta pessoal</strong>, o GitHub não permite que colaboradores usem chave restrita. <Ext href={TOKEN_CLASSICO_URL}>Gere uma chave clássica</Ext> com o escopo <code className={codeCls}>repo</code>.</p>
-          <p className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg px-3 py-2 text-amber-800 dark:text-amber-300">
-            A chave clássica dá acesso a <strong>todos</strong> os repositórios da sua conta. Se isso for um problema, a equipe pode manter o repositório em uma organização do GitHub.
-          </p>
-          <p><strong>Se o repositório é de uma organização</strong> da qual você é membro, use o botão do passo 2 e escolha a organização em <strong>Resource owner</strong>. A organização pode exigir aprovação da chave.</p>
           <p>Depois, entre pela <Link to="/login" className={linkCls}>tela de login</Link> com seu email, o repositório no formato <code className={codeCls}>dono/repositorio</code> e a chave.</p>
         </section>
 

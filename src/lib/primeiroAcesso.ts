@@ -15,9 +15,6 @@ export function tokenUrl() {
   return `https://github.com/settings/personal-access-tokens/new?${q}`
 }
 
-/** Chave clássica, para quem é colaborador no repositório pessoal de outra pessoa. */
-export const TOKEN_CLASSICO_URL = 'https://github.com/settings/tokens/new?scopes=repo&description=xoxoLAB'
-
 /** Aceita "nome", "usuario/nome" ou o endereço completo do repositório. */
 export function separarRepo(entrada: string): { owner?: string; repo: string } {
   const partes = entrada.trim()
